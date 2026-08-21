@@ -1,0 +1,238 @@
+{% extends "base.html" %}
+{% block title %}{{ job.title }} — Job Tracker{% endblock %}
+
+{% block content %}
+
+<div class="mb-3">
+  <a href="/" id="backLink" class="text-decoration-none text-muted">&larr; All applications</a>
+  <script>
+    (function () {
+      var f = sessionStorage.getItem('listFilter');
+      if (f) {
+        document.getElementById('backLink').href = '/' + f;
+        document.getElementById('deactivateRedirect').value = f;
+      }
+    })();
+  </script>
+</div>
+
+{# Header card #}
+<div class="card shadow-sm mb-4">
+  <div class="card-body">
+    <div class="d-flex justify-content-between align-items-start">
+      <div>
+        <h4 class="mb-1">{{ job.title }}</h4>
+        <div class="text-muted">
+          {{ job.company }}
+          {% if job.location %}&middot; {{ job.location }}{% endif %}
+          {% if job.work_type %}&middot; <span class="fst-italic">{{ job.work_type }}</span>{% endif %}
+        </div>
+      </div>
+      <span class="badge bg-{{ status_badge[job.status] }} fs-6">{{ job.status }}</span>
+    </div>
+
+    <hr class="my-3">
+
+    <div class="row row-cols-2 row-cols-md-5 g-3 text-center">
+      <div class="col">
+        <div class="text-muted small">Added</div>
+        <div class="fw-semibold">{{ job.date_added or '—' }}</div>
+      </div>
+      <div class="col">
+        <div class="text-muted small">Applied</div>
+        <div class="fw-semibold">{{ job.date_applied or '—' }}</div>
+      </div>
+      <div class="col">
+        <div class="text-muted small">Replied</div>
+        <div class="fw-semibold">{{ job.date_replied or '—' }}</div>
+      </div>
+      <div class="col">
+        <div class="text-muted small">Deadline</div>
+        <div class="fw-semibold">{{ job.date_deadline or '—' }}</div>
+      </div>
+      <div class="col">
+        <div class="text-muted small">AI Score</div>
+        <div class="fw-semibold">
+          {% if job.score is not none %}
+          <span class="{% if job.score >= 80 %}score-high{% elif job.score >= 60 %}score-mid{% else %}score-low{% endif %}">
+            {{ job.score }}/100
+          </span>
+          {% else %}—{% endif %}
+        </div>
+      </div>
+      {% if job.ai_salary %}
+      <div class="col">
+        <div class="text-muted small">Salary</div>
+        <div class="fw-semibold {% if job.ai_salary_estimated %}text-muted fst-italic{% endif %}">
+          {% if job.ai_salary_estimated %}~{% endif %}{{ job.ai_salary }}
+          {% if job.ai_salary_estimated %}<span class="badge bg-secondary ms-1" title="AI estimate">est.</span>{% endif %}
+        </div>
+      </div>
+      {% endif %}
+    </div>
+
+    {% if job.url %}
+    <div class="mt-3 d-flex gap-2 flex-wrap align-items-center">
+      <a href="{{ job.url }}" target="_blank" rel="noopener" class="btn btn-outline-primary btn-sm">
+        Open Job Posting &rarr;
+      </a>
+      {% if not job.description %}
+      <span class="text-muted small">No snapshot yet — run <code>tracker analyze --remote --force</code> to capture</span>
+      {% endif %}
+    </div>
+    {% endif %}
+  </div>
+</div>
+
+{# Status update #}
+<div class="card shadow-sm mb-4">
+  <div class="card-header fw-semibold">Update Status</div>
+  <div class="card-body">
+    <form method="post" action="/app/{{ job.id }}/status" class="d-flex gap-2 align-items-center">
+      <select name="status" class="form-select form-select-sm" style="max-width: 200px">
+        {% for s in statuses %}
+        <option value="{{ s }}" {% if s == job.status %}selected{% endif %}>
+          {{ s | capitalize }}
+        </option>
+        {% endfor %}
+      </select>
+      <button type="submit" class="btn btn-primary btn-sm">Save</button>
+    </form>
+  </div>
+</div>
+
+{# AI Analysis #}
+{% if job.ai_summary or job.ai_cover_letter or job.ai_keywords %}
+<div class="card shadow-sm mb-4">
+  <div class="card-header fw-semibold">AI Analysis</div>
+  <div class="card-body">
+    {% if job.ai_summary %}
+    {% set summary = job.ai_summary | from_json %}
+    <ul class="mb-3">
+      {% for bullet in summary %}
+      <li>{{ bullet }}</li>
+      {% endfor %}
+    </ul>
+    {% endif %}
+    {% if job.ai_keywords %}
+    {% set keywords = job.ai_keywords | from_json %}
+    {% set suggestions = job.ai_cv_suggestions | from_json if job.ai_cv_suggestions else [] %}
+    <h6 class="fw-semibold mt-3">CV Keywords</h6>
+    <table class="table table-sm table-borderless mb-0">
+      {% for kw in keywords %}
+      <tr>
+        <td class="text-nowrap pe-3" style="width:1%;"><span class="badge bg-primary">{{ kw }}</span></td>
+        <td class="text-muted small">{{ suggestions[loop.index0] if suggestions|length > loop.index0 else '' }}</td>
+      </tr>
+      {% endfor %}
+    </table>
+    {% endif %}
+    {% if job.ai_cover_letter %}
+    <h6 class="fw-semibold mt-3">Cover Letter Draft</h6>
+    <div class="notes-block">{{ job.ai_cover_letter }}</div>
+    {% endif %}
+  </div>
+</div>
+{% endif %}
+
+{# Job Description snapshot #}
+{% if job.description %}
+<div class="card shadow-sm mb-4">
+  <div class="card-header fw-semibold d-flex justify-content-between align-items-center"
+       data-bs-toggle="collapse" data-bs-target="#descCollapse"
+       role="button" aria-expanded="false" aria-controls="descCollapse"
+       style="cursor:pointer; user-select:none;">
+    Job Description
+    <span class="text-muted small fw-normal">click to expand</span>
+  </div>
+  <div class="collapse" id="descCollapse">
+    <div class="card-body" style="white-space: pre-wrap; font-size: 0.9rem;">{{ job.description }}</div>
+  </div>
+</div>
+{% endif %}
+
+{# Edit details — collapsed by default, toggled by clicking the header #}
+<div class="card shadow-sm mb-4">
+  <div class="card-header fw-semibold d-flex justify-content-between align-items-center"
+       data-bs-toggle="collapse" data-bs-target="#editCollapse"
+       role="button" aria-expanded="false" aria-controls="editCollapse"
+       style="cursor: pointer; user-select: none;">
+    Edit Details
+    <span class="text-muted small fw-normal">click to expand</span>
+  </div>
+  <div class="collapse" id="editCollapse">
+    <div class="card-body">
+      <form method="post" action="/app/{{ job.id }}/edit">
+        <div class="row g-2 mb-2">
+          <div class="col-md-6">
+            <label class="form-label small fw-semibold">Job Title</label>
+            <input type="text" name="title" class="form-control form-control-sm"
+                   value="{{ job.title }}" required>
+          </div>
+          <div class="col-md-6">
+            <label class="form-label small fw-semibold">Company</label>
+            <input type="text" name="company" class="form-control form-control-sm"
+                   value="{{ job.company }}" required>
+          </div>
+        </div>
+        <div class="row g-2 mb-2">
+          <div class="col-md-6">
+            <label class="form-label small fw-semibold">Location</label>
+            <input type="text" name="location" class="form-control form-control-sm"
+                   value="{{ job.location or '' }}">
+          </div>
+          <div class="col-md-6">
+            <label class="form-label small fw-semibold">Work type</label>
+            <input type="text" name="work_type" class="form-control form-control-sm"
+                   value="{{ job.work_type or '' }}" placeholder="hybrid / remote / on-site">
+          </div>
+        </div>
+        <div class="row g-2 mb-2">
+          <div class="col-md-6">
+            <label class="form-label small fw-semibold">Job URL</label>
+            <input type="url" name="url" class="form-control form-control-sm"
+                   value="{{ job.url or '' }}" placeholder="https://...">
+          </div>
+          <div class="col-md-6">
+            <label class="form-label small fw-semibold">Application deadline</label>
+            <input type="date" name="date_deadline" class="form-control form-control-sm"
+                   value="{{ job.date_deadline or '' }}">
+          </div>
+        </div>
+        <button type="submit" class="btn btn-primary btn-sm">Save Changes</button>
+      </form>
+    </div>
+  </div>
+</div>
+
+{# Notes #}
+<div class="card shadow-sm mb-4">
+  <div class="card-header fw-semibold">Notes</div>
+  <div class="card-body">
+    {% if job.notes %}
+    <div class="notes-block mb-3">{{ job.notes }}</div>
+    {% else %}
+    <p class="text-muted small mb-3">No notes yet.</p>
+    {% endif %}
+    <form method="post" action="/app/{{ job.id }}/note" class="d-flex gap-2">
+      <input type="text" name="note" class="form-control form-control-sm"
+             placeholder="Add a note..." required>
+      <button type="submit" class="btn btn-secondary btn-sm" style="white-space:nowrap">Add Note</button>
+    </form>
+  </div>
+</div>
+
+{# Danger zone #}
+<div class="card border-danger shadow-sm mb-4">
+  <div class="card-header text-danger fw-semibold">Danger Zone</div>
+  <div class="card-body">
+    <form method="post" action="/app/{{ job.id }}/delete"
+          onsubmit="return confirm('Deactivate this application? It will be hidden but the URL is kept so it cannot be re-added by the scraper.')">
+      <input type="hidden" name="redirect_to" id="deactivateRedirect" value="">
+      <button type="submit" class="btn btn-danger btn-sm">Deactivate</button>
+    </form>
+    <div class="text-muted small mt-2">Deactivated jobs are hidden but can be restored via <code>tracker restore {{ job.id }}</code></div>
+  </div>
+</div>
+
+{% endblock %}

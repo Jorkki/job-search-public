@@ -1,0 +1,14 @@
+# Add this service to your existing docker-compose.yml (or infra repo).
+# Replace YOUR_USER and the paths below with wherever you clone this repo on
+# your server. The DB file is mounted from <repo>/data so it survives rebuilds.
+
+services:
+  tracker:
+    build: /home/YOUR_USER/job-search
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:8503:8000"        # reverse proxy 8503 → container:8000
+    volumes:
+      - /home/YOUR_USER/job-search/data:/app/data    # persistent SQLite DB
+    env_file:
+      - /home/YOUR_USER/job-search/.env   # TRACKER_API_KEY (+ optional TRACKER_USER/PASS)

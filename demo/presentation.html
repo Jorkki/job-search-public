@@ -1,0 +1,563 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>AI-Powered Job Tracker</title>
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  :root {
+    --bg:       #0d1117;
+    --surface:  #161b22;
+    --border:   #30363d;
+    --accent:   #58a6ff;
+    --green:    #3fb950;
+    --orange:   #d29922;
+    --red:      #f85149;
+    --text:     #e6edf3;
+    --muted:    #8b949e;
+    --pill-bg:  #1f2937;
+  }
+
+  html, body {
+    height: 100%;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    overflow: hidden;
+  }
+
+  /* ── Deck ── */
+  .deck {
+    position: relative;
+    width: 100vw;
+    height: 100vh;
+  }
+
+  .slide {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    align-items: center;
+    padding: 4rem 6rem;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.35s ease;
+    text-align: center;
+  }
+
+  .slide.active {
+    opacity: 1;
+    pointer-events: all;
+  }
+
+  /* ── Progress bar ── */
+  #progress {
+    position: fixed;
+    bottom: 0; left: 0;
+    height: 3px;
+    background: var(--accent);
+    transition: width 0.35s ease;
+    z-index: 10;
+  }
+
+  /* ── Counter ── */
+  #counter {
+    position: fixed;
+    bottom: 1.2rem; right: 1.5rem;
+    font-size: 0.8rem;
+    color: var(--muted);
+    z-index: 10;
+  }
+
+  /* ── Nav arrows ── */
+  .nav {
+    position: fixed;
+    bottom: 1rem;
+    z-index: 10;
+    background: none;
+    border: none;
+    color: var(--muted);
+    font-size: 1.4rem;
+    cursor: pointer;
+    padding: 0.5rem 0.8rem;
+    border-radius: 6px;
+    transition: color 0.2s, background 0.2s;
+  }
+  .nav:hover { color: var(--text); background: var(--surface); }
+  #prev { left: 1rem; }
+  #next { left: 3.5rem; }
+
+  /* ── Typography ── */
+  .eyebrow {
+    font-size: 0.8rem;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    color: var(--accent);
+    margin-bottom: 1rem;
+    font-weight: 600;
+  }
+
+  h1 {
+    font-size: clamp(2rem, 5vw, 3.5rem);
+    font-weight: 700;
+    line-height: 1.15;
+    letter-spacing: -0.02em;
+    margin-bottom: 1rem;
+  }
+
+  h2 {
+    font-size: clamp(1.6rem, 3.5vw, 2.4rem);
+    font-weight: 700;
+    line-height: 1.2;
+    letter-spacing: -0.01em;
+    margin-bottom: 1.5rem;
+  }
+
+  .subtitle {
+    font-size: clamp(1rem, 2vw, 1.3rem);
+    color: var(--muted);
+    max-width: 640px;
+    line-height: 1.6;
+  }
+
+  .byline {
+    margin-top: 2.5rem;
+    font-size: 0.9rem;
+    color: var(--muted);
+  }
+
+  /* ── Lists ── */
+  .bullets {
+    list-style: none;
+    text-align: left;
+    max-width: 700px;
+    width: 100%;
+  }
+
+  .bullets li {
+    display: flex;
+    align-items: flex-start;
+    gap: 0.75rem;
+    font-size: clamp(1rem, 1.8vw, 1.2rem);
+    line-height: 1.5;
+    padding: 0.55rem 0;
+    border-bottom: 1px solid var(--border);
+    color: var(--text);
+  }
+
+  .bullets li:last-child { border-bottom: none; }
+
+  .bullets li .icon {
+    flex-shrink: 0;
+    width: 1.6rem;
+    text-align: center;
+    margin-top: 0.1rem;
+  }
+
+  .dim { color: var(--muted); }
+
+  /* ── Pipeline diagram ── */
+  .pipeline {
+    display: flex;
+    align-items: center;
+    gap: 0;
+    flex-wrap: wrap;
+    justify-content: center;
+    margin: 2rem 0;
+  }
+
+  .step {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 1rem 1.4rem;
+    text-align: center;
+    min-width: 130px;
+  }
+
+  .step .icon-big { font-size: 1.8rem; margin-bottom: 0.4rem; }
+  .step .label { font-size: 0.85rem; font-weight: 600; color: var(--text); }
+  .step .sub   { font-size: 0.72rem; color: var(--muted); margin-top: 0.2rem; }
+
+  .arrow {
+    font-size: 1.4rem;
+    color: var(--accent);
+    margin: 0 0.5rem;
+    flex-shrink: 0;
+  }
+
+  /* ── AI features grid ── */
+  .features {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 1rem;
+    max-width: 760px;
+    width: 100%;
+    margin-top: 1rem;
+  }
+
+  .feature-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 1.1rem 1.3rem;
+    text-align: left;
+  }
+
+  .feature-card .fc-icon { font-size: 1.4rem; margin-bottom: 0.4rem; }
+  .feature-card .fc-title {
+    font-size: 0.95rem;
+    font-weight: 600;
+    color: var(--text);
+    margin-bottom: 0.25rem;
+  }
+  .feature-card .fc-desc {
+    font-size: 0.8rem;
+    color: var(--muted);
+    line-height: 1.45;
+  }
+
+  /* ── Stats row ── */
+  .stats {
+    display: flex;
+    gap: 3rem;
+    justify-content: center;
+    flex-wrap: wrap;
+    margin: 1.5rem 0;
+  }
+
+  .stat { text-align: center; }
+  .stat .num {
+    font-size: 2.8rem;
+    font-weight: 700;
+    color: var(--accent);
+    line-height: 1;
+  }
+  .stat .label {
+    font-size: 0.8rem;
+    color: var(--muted);
+    margin-top: 0.3rem;
+  }
+
+  /* ── Accent colours ── */
+  .green { color: var(--green); }
+  .orange { color: var(--orange); }
+  .red { color: var(--red); }
+  .blue { color: var(--accent); }
+
+  /* ── Quote slide ── */
+  .quote {
+    font-size: clamp(1.2rem, 2.5vw, 1.7rem);
+    font-style: italic;
+    line-height: 1.5;
+    color: var(--text);
+    max-width: 700px;
+    border-left: 3px solid var(--accent);
+    padding-left: 1.5rem;
+    text-align: left;
+    margin-bottom: 1.5rem;
+  }
+
+  /* ── Demo slide ── */
+  .demo-url {
+    font-family: "SF Mono", "Fira Code", monospace;
+    font-size: clamp(1.2rem, 2.5vw, 1.8rem);
+    color: var(--accent);
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 0.8rem 1.6rem;
+    margin-top: 1rem;
+  }
+
+  /* ── Takeaways ── */
+  .takeaways {
+    list-style: none;
+    text-align: left;
+    max-width: 700px;
+    width: 100%;
+  }
+
+  .takeaways li {
+    display: flex;
+    gap: 1rem;
+    align-items: flex-start;
+    padding: 0.75rem 0;
+    border-bottom: 1px solid var(--border);
+    font-size: clamp(0.95rem, 1.7vw, 1.15rem);
+    line-height: 1.45;
+  }
+
+  .takeaways li:last-child { border-bottom: none; }
+  .takeaways li .tk-arrow { color: var(--accent); font-weight: 700; flex-shrink: 0; }
+
+  /* ── Tech stack pills ── */
+  .pills {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.6rem;
+    justify-content: center;
+    margin-top: 1.5rem;
+    max-width: 640px;
+  }
+
+  .pill {
+    background: var(--pill-bg);
+    border: 1px solid var(--border);
+    border-radius: 20px;
+    padding: 0.3rem 0.9rem;
+    font-size: 0.82rem;
+    color: var(--muted);
+  }
+
+  .pill.highlight { border-color: var(--accent); color: var(--accent); }
+
+  /* ── Keyboard hint ── */
+  #hint {
+    position: fixed;
+    top: 1rem; right: 1.5rem;
+    font-size: 0.72rem;
+    color: var(--muted);
+    z-index: 10;
+  }
+</style>
+</head>
+<body>
+
+<div class="deck" id="deck">
+
+  <!-- ── 1. Title ── -->
+  <div class="slide active" id="s1">
+    <div class="eyebrow">Personal AI project · 2026</div>
+    <h1>AI-Powered<br>Job Tracker</h1>
+    <p class="subtitle">How I built a personal intelligence system<br>to navigate my own job search — using Claude AI.</p>
+    <p class="byline">Data, analytics &amp; AI</p>
+  </div>
+
+  <!-- ── 2. The Problem ── -->
+  <div class="slide" id="s2">
+    <div class="eyebrow">The problem</div>
+    <h2>Job searching is<br>surprisingly broken.</h2>
+    <ul class="bullets">
+      <li>
+        <span class="icon">📋</span>
+        <span>Dozens of bookmarks scattered across a lot of different job boards</span>
+      </li>
+      <li>
+        <span class="icon">🕳️</span>
+        <span>No way to know which roles actually match your profile without reading every posting</span>
+      </li>
+      <li>
+        <span class="icon">⏰</span>
+        <span>Application deadlines slip by. Postings disappear before you can re-read them.</span>
+      </li>
+      <li>
+        <span class="icon">💡</span>
+        <span>AI could help but generic tools don't know <em>your</em> profile, skills, or priorities</span>
+      </li>
+    </ul>
+  </div>
+
+  <!-- ── 3. The Solution ── -->
+  <div class="slide" id="s3">
+    <div class="eyebrow">The solution</div>
+    <h2>I built what I needed.</h2>
+    <div class="pipeline">
+      <div class="step">
+        <div class="icon-big">🕷️</div>
+        <div class="label">Scrape</div>
+        <div class="sub">6 Finnish job boards</div>
+      </div>
+      <div class="arrow">→</div>
+      <div class="step">
+        <div class="icon-big">🤖</div>
+        <div class="label">AI Analysis</div>
+        <div class="sub">Claude scores each role</div>
+      </div>
+      <div class="arrow">→</div>
+      <div class="step">
+        <div class="icon-big">📊</div>
+        <div class="label">Track</div>
+        <div class="sub">Full application pipeline</div>
+      </div>
+      <div class="arrow">→</div>
+      <div class="step">
+        <div class="icon-big">✅</div>
+        <div class="label">Decide</div>
+        <div class="sub">Apply to the right roles</div>
+      </div>
+    </div>
+    <p class="subtitle dim">Python · FastAPI · Claude API · SQLite · Docker</p>
+  </div>
+
+  <!-- ── 4. AI at the Core ── -->
+  <div class="slide" id="s4">
+    <div class="eyebrow">AI at the core</div>
+    <h2>Claude does the heavy lifting.</h2>
+    <div class="features">
+      <div class="feature-card">
+        <div class="fc-icon">🎯</div>
+        <div class="fc-title">Match Score (0–100)</div>
+        <div class="fc-desc">Claude reads the full posting and scores it against my profile — strategy, leadership, data ownership weighted highest.</div>
+      </div>
+      <div class="feature-card">
+        <div class="fc-icon">📝</div>
+        <div class="fc-title">AI Summary</div>
+        <div class="fc-desc">3-bullet plain-language analysis of why the role fits — written for the applicant, not a recruiter. Ready to read in seconds.</div>
+      </div>
+      <div class="feature-card">
+        <div class="fc-icon">🔑</div>
+        <div class="fc-title">CV Keyword Gaps</div>
+        <div class="fc-desc">Identifies ATS keywords missing from my CV and suggests exactly where to add each one.</div>
+      </div>
+      <div class="feature-card">
+        <div class="fc-icon">📄</div>
+        <div class="fc-title">Description Snapshot</div>
+        <div class="fc-desc">Saves the full posting text before it disappears — so I can still prep for interviews after the role is filled.</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ── 5. Stats ── -->
+  <div class="slide" id="s5">
+    <div class="eyebrow">In practice</div>
+    <h2>One system, full visibility.</h2>
+    <div class="stats">
+      <div class="stat">
+        <div class="num">15</div>
+        <div class="label">Jobs in the pipeline</div>
+      </div>
+      <div class="stat">
+        <div class="num">6</div>
+        <div class="label">Finnish job boards scraped</div>
+      </div>
+      <div class="stat">
+        <div class="num">89</div>
+        <div class="label">Highest AI match score</div>
+      </div>
+    </div>
+    <ul class="bullets" style="margin-top:1rem;">
+      <li>
+        <span class="icon green">✓</span>
+        <span>Sort by AI score — best matches surface immediately, no manual reading</span>
+      </li>
+      <li>
+        <span class="icon orange">⚡</span>
+        <span>Deadline highlighting — urgent roles turn orange (3 days) or red (past)</span>
+      </li>
+      <li>
+        <span class="icon blue">→</span>
+        <span>Every status transition is logged — built-in timeline of the whole search</span>
+      </li>
+    </ul>
+  </div>
+
+  <!-- ── 6. What This Shows ── -->
+  <div class="slide" id="s6">
+    <div class="eyebrow">What this shows</div>
+    <h2>The mindset behind the tool.</h2>
+    <ul class="takeaways">
+      <li>
+        <span class="tk-arrow">→</span>
+        <span><strong>I identify problems and ship solutions.</strong> Not a side project concept — a working system I use daily.</span>
+      </li>
+      <li>
+        <span class="tk-arrow">→</span>
+        <span><strong>I think of AI as a force multiplier.</strong> Claude isn't a feature here — it's the core value proposition.</span>
+      </li>
+      <li>
+        <span class="tk-arrow">→</span>
+        <span><strong>I know how to build AI integrations.</strong> Not just prompting — data pipelines, structured outputs, caching, APIs.</span>
+      </li>
+      <li>
+        <span class="tk-arrow">→</span>
+        <span><strong>I treat my own time as a product.</strong> If I can automate my job search, I can help a business do the same.</span>
+      </li>
+    </ul>
+  </div>
+
+  <!-- ── 7. Tech Stack ── -->
+  <div class="slide" id="s7">
+    <div class="eyebrow">Under the hood</div>
+    <h2>Built to production standards.</h2>
+    <div class="pills">
+      <span class="pill highlight">Claude API (Anthropic)</span>
+      <span class="pill highlight">Python 3.12</span>
+      <span class="pill">FastAPI</span>
+      <span class="pill">SQLite</span>
+      <span class="pill">BeautifulSoup4</span>
+      <span class="pill">Playwright</span>
+      <span class="pill">Bootstrap 5</span>
+      <span class="pill">Docker</span>
+      <span class="pill">Caddy</span>
+      <span class="pill">Cloudflare Access</span>
+      <span class="pill">Hetzner VPS</span>
+      <span class="pill">37 automated tests</span>
+    </div>
+    <p class="subtitle dim" style="margin-top:2rem;">
+      Deployed at <span class="blue">personal VPS</span>
+    </p>
+  </div>
+
+  <!-- ── 8. Live Demo ── -->
+  <div class="slide" id="s8">
+    <div class="eyebrow">Live demo</div>
+    <h2>Let's see it in action.</h2>
+    <p class="subtitle">The full application pipeline — real AI scores, salary estimates, keyword analysis, and the status tracker.</p>
+    <div class="demo-url">http://localhost:8000</div>
+  </div>
+
+</div><!-- /deck -->
+
+<!-- Controls -->
+<button class="nav" id="prev">&#8592;</button>
+<button class="nav" id="next">&#8594;</button>
+<div id="counter"></div>
+<div id="progress"></div>
+<div id="hint">← → or Space to navigate</div>
+
+<script>
+(function () {
+  const slides = Array.from(document.querySelectorAll('.slide'));
+  const total  = slides.length;
+  let   cur    = 0;
+
+  function go(n) {
+    slides[cur].classList.remove('active');
+    cur = Math.max(0, Math.min(total - 1, n));
+    slides[cur].classList.add('active');
+    document.getElementById('counter').textContent = (cur + 1) + ' / ' + total;
+    document.getElementById('progress').style.width = ((cur + 1) / total * 100) + '%';
+    document.getElementById('prev').style.opacity = cur === 0 ? '0.2' : '1';
+    document.getElementById('next').style.opacity = cur === total - 1 ? '0.2' : '1';
+  }
+
+  document.getElementById('prev').addEventListener('click', () => go(cur - 1));
+  document.getElementById('next').addEventListener('click', () => go(cur + 1));
+
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'ArrowRight' || e.key === ' ' || e.key === 'ArrowDown') { e.preventDefault(); go(cur + 1); }
+    if (e.key === 'ArrowLeft'  || e.key === 'ArrowUp')  { e.preventDefault(); go(cur - 1); }
+    if (e.key === 'Home') go(0);
+    if (e.key === 'End')  go(total - 1);
+  });
+
+  // Touch/swipe
+  let tx = 0;
+  document.addEventListener('touchstart', e => { tx = e.touches[0].clientX; }, { passive: true });
+  document.addEventListener('touchend',   e => {
+    const dx = e.changedTouches[0].clientX - tx;
+    if (Math.abs(dx) > 50) go(dx < 0 ? cur + 1 : cur - 1);
+  });
+
+  go(0);
+  document.getElementById('hint').style.transition = 'opacity 3s';
+  setTimeout(() => { document.getElementById('hint').style.opacity = '0'; }, 4000);
+})();
+</script>
+</body>
+</html>

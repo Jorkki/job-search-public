@@ -1,0 +1,430 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Job Search App — Architecture Overview</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+      background: #f8f9fb;
+      color: #1a1a2e;
+      padding: 48px 40px;
+    }
+    h1 {
+      font-size: 22px;
+      font-weight: 700;
+      letter-spacing: -.4px;
+      margin-bottom: 4px;
+    }
+    .subtitle {
+      font-size: 13px;
+      color: #6b7280;
+      margin-bottom: 48px;
+    }
+    h2 {
+      font-size: 13px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 1.2px;
+      color: #6b7280;
+      margin-bottom: 20px;
+    }
+    .section { margin-bottom: 56px; }
+
+    /* ── Process map ─────────────────────────────────────────── */
+    .process {
+      display: flex;
+      align-items: stretch;
+      gap: 0;
+    }
+    .step {
+      flex: 1;
+      position: relative;
+    }
+    .step-inner {
+      background: #fff;
+      border: 1.5px solid #e5e7eb;
+      border-radius: 10px;
+      padding: 18px 16px 16px;
+      height: 100%;
+      margin-right: 28px;
+    }
+    .step:last-child .step-inner { margin-right: 0; }
+    .step-num {
+      font-size: 10px;
+      font-weight: 700;
+      letter-spacing: .8px;
+      text-transform: uppercase;
+      color: #9ca3af;
+      margin-bottom: 6px;
+    }
+    .step-title {
+      font-size: 14px;
+      font-weight: 700;
+      margin-bottom: 10px;
+    }
+    .step-detail {
+      font-size: 12px;
+      color: #4b5563;
+      line-height: 1.6;
+    }
+    .step-detail li { list-style: none; padding-left: 12px; position: relative; }
+    .step-detail li::before { content: "–"; position: absolute; left: 0; color: #9ca3af; }
+    .arrow {
+      position: absolute;
+      right: -18px;
+      top: 50%;
+      transform: translateY(-50%);
+      font-size: 18px;
+      color: #d1d5db;
+      z-index: 1;
+      pointer-events: none;
+    }
+    .step:last-child .arrow { display: none; }
+
+    /* step accent colours */
+    .s1 .step-inner { border-top: 3px solid #6366f1; }
+    .s2 .step-inner { border-top: 3px solid #0ea5e9; }
+    .s3 .step-inner { border-top: 3px solid #8b5cf6; }
+    .s4 .step-inner { border-top: 3px solid #10b981; }
+    .s5 .step-inner { border-top: 3px solid #f59e0b; }
+    .s6 .step-inner { border-top: 3px solid #ef4444; }
+
+    .s1 .step-title { color: #6366f1; }
+    .s2 .step-title { color: #0ea5e9; }
+    .s3 .step-title { color: #8b5cf6; }
+    .s4 .step-title { color: #10b981; }
+    .s5 .step-title { color: #f59e0b; }
+    .s6 .step-title { color: #ef4444; }
+
+    /* ── Architecture diagram ────────────────────────────────── */
+    .arch {
+      display: grid;
+      grid-template-columns: 200px 1fr 200px;
+      grid-template-rows: auto auto auto;
+      gap: 16px;
+      align-items: center;
+    }
+
+    .arch-box {
+      background: #fff;
+      border: 1.5px solid #e5e7eb;
+      border-radius: 10px;
+      padding: 14px 16px;
+    }
+    .arch-box .box-title {
+      font-size: 11px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: .8px;
+      margin-bottom: 8px;
+    }
+    .arch-box .box-item {
+      font-size: 12px;
+      color: #4b5563;
+      padding: 3px 0;
+      border-bottom: 1px solid #f3f4f6;
+    }
+    .arch-box .box-item:last-child { border-bottom: none; }
+
+    .sources { grid-column: 1; grid-row: 1 / 4; border-top: 3px solid #6366f1; }
+    .sources .box-title { color: #6366f1; }
+
+    .engine { grid-column: 2; grid-row: 1; border-top: 3px solid #0ea5e9; }
+    .engine .box-title { color: #0ea5e9; }
+
+    .ai    { grid-column: 3; grid-row: 1; border-top: 3px solid #8b5cf6; }
+    .ai .box-title { color: #8b5cf6; }
+
+    .db    { grid-column: 2; grid-row: 2; border-top: 3px solid #10b981; }
+    .db .box-title { color: #10b981; }
+
+    .outputs { grid-column: 2 / 4; grid-row: 3; }
+    .outputs { border-top: 3px solid #f59e0b; }
+    .outputs .box-title { color: #f59e0b; }
+    .outputs-inner { display: flex; gap: 12px; }
+    .output-item {
+      flex: 1;
+      background: #fffbeb;
+      border: 1px solid #fde68a;
+      border-radius: 6px;
+      padding: 10px 12px;
+      font-size: 12px;
+      color: #4b5563;
+    }
+    .output-item strong { display: block; font-size: 12px; color: #92400e; margin-bottom: 3px; }
+
+    .connector {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 20px;
+      color: #d1d5db;
+      font-weight: 300;
+    }
+
+    /* arrows between arch boxes */
+    .arch-arrow-right { grid-column: 1; font-size: 18px; color: #d1d5db; text-align: right; }
+
+    .arch-arrows {
+      grid-column: 2;
+      grid-row: 2;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 4px;
+      padding: 4px 0;
+    }
+
+    /* ── Legend ───────────────────────────────────────────────── */
+    .legend {
+      display: flex;
+      gap: 24px;
+      flex-wrap: wrap;
+      margin-top: 8px;
+    }
+    .legend-item {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 12px;
+      color: #4b5563;
+    }
+    .legend-dot {
+      width: 10px; height: 10px;
+      border-radius: 50%;
+      flex-shrink: 0;
+    }
+
+    /* ── Status pipeline ──────────────────────────────────────── */
+    .pipeline {
+      display: flex;
+      align-items: center;
+      gap: 0;
+      margin-top: 12px;
+    }
+    .pill {
+      padding: 6px 14px;
+      border-radius: 20px;
+      font-size: 12px;
+      font-weight: 600;
+      white-space: nowrap;
+    }
+    .pill-arrow {
+      font-size: 16px;
+      color: #d1d5db;
+      padding: 0 6px;
+    }
+    .pill-bookmarked  { background: #f3f4f6; color: #374151; }
+    .pill-applied     { background: #dbeafe; color: #1d4ed8; }
+    .pill-interviewing{ background: #fef3c7; color: #92400e; }
+    .pill-offer       { background: #d1fae5; color: #065f46; }
+    .pill-rejected    { background: #fee2e2; color: #991b1b; }
+
+    @media print {
+      body { background: white; padding: 24px; }
+    }
+  </style>
+</head>
+<body>
+
+  <h1>Job Search App — Overview</h1>
+  <p class="subtitle">AI-powered job discovery and application tracking</p>
+
+  <!-- ── PROCESS MAP ───────────────────────────────────────────── -->
+  <div class="section">
+    <h2>End-to-End Process</h2>
+    <div class="process">
+
+      <div class="step s1">
+        <div class="step-inner">
+          <div class="step-num">Step 1</div>
+          <div class="step-title">Discover</div>
+          <ul class="step-detail">
+            <li>Run daily job search</li>
+            <li>6 Finnish job boards</li>
+            <li>Keyword + region filters</li>
+            <li>Deduplication across sources</li>
+          </ul>
+        </div>
+        <div class="arrow">›</div>
+      </div>
+
+      <div class="step s2">
+        <div class="step-inner">
+          <div class="step-num">Step 2</div>
+          <div class="step-title">Analyse</div>
+          <ul class="step-detail">
+            <li>Claude AI reads each listing</li>
+            <li>Matches against CV profile</li>
+            <li>Match score 0–100</li>
+            <li>Green / red flag summary</li>
+          </ul>
+        </div>
+        <div class="arrow">›</div>
+      </div>
+
+      <div class="step s3">
+        <div class="step-inner">
+          <div class="step-num">Step 3</div>
+          <div class="step-title">Shortlist</div>
+          <ul class="step-detail">
+            <li>Review ranked results</li>
+            <li>Save interesting jobs</li>
+            <li>AI-drafted cover letter</li>
+            <li>One command to bookmark</li>
+          </ul>
+        </div>
+        <div class="arrow">›</div>
+      </div>
+
+      <div class="step s4">
+        <div class="step-inner">
+          <div class="step-num">Step 4</div>
+          <div class="step-title">Apply</div>
+          <ul class="step-detail">
+            <li>Track application status</li>
+            <li>Log interviews and notes</li>
+            <li>Auto-stamp key dates</li>
+            <li>Pipeline view in web UI</li>
+          </ul>
+        </div>
+        <div class="arrow">›</div>
+      </div>
+
+      <div class="step s5">
+        <div class="step-inner">
+          <div class="step-num">Step 5</div>
+          <div class="step-title">Follow Up</div>
+          <ul class="step-detail">
+            <li>Update status after replies</li>
+            <li>Add recruiter notes</li>
+            <li>Track interview outcomes</li>
+            <li>Offer / rejection logged</li>
+          </ul>
+        </div>
+        <div class="arrow">›</div>
+      </div>
+
+      <div class="step s6">
+        <div class="step-inner">
+          <div class="step-num">Step 6</div>
+          <div class="step-title">Report</div>
+          <ul class="step-detail">
+            <li>Filter by applied month</li>
+            <li>Export for TE-services</li>
+            <li>Full audit trail kept</li>
+            <li>No data lost on removal</li>
+          </ul>
+        </div>
+      </div>
+
+    </div>
+  </div>
+
+  <!-- ── APPLICATION STATUS PIPELINE ─────────────────────────── -->
+  <div class="section">
+    <h2>Application Status Pipeline</h2>
+    <div class="pipeline">
+      <span class="pill pill-bookmarked">Bookmarked</span>
+      <span class="pill-arrow">→</span>
+      <span class="pill pill-applied">Applied</span>
+      <span class="pill-arrow">→</span>
+      <span class="pill pill-interviewing">Interviewing</span>
+      <span class="pill-arrow">→</span>
+      <span class="pill pill-offer">Offer</span>
+      <span class="pill-arrow" style="color:#d1d5db">/</span>
+      <span class="pill pill-rejected">Rejected</span>
+    </div>
+    <p style="font-size:12px;color:#6b7280;margin-top:10px;">
+      Each status transition is automatically timestamped. Applied date is used for monthly TE-services reporting.
+    </p>
+  </div>
+
+  <!-- ── HIGH-LEVEL ARCHITECTURE ──────────────────────────────── -->
+  <div class="section">
+    <h2>High-Level Architecture</h2>
+    <div class="arch">
+
+      <!-- Column 1: Data sources -->
+      <div class="arch-box sources">
+        <div class="box-title">Data Sources</div>
+        <div class="box-item">Duunitori.fi</div>
+        <div class="box-item">Työmarkkinatori.fi</div>
+        <div class="box-item">Valtiolle.fi</div>
+      </div>
+
+      <!-- Column 2 row 1: Scraping engine -->
+      <div class="arch-box engine">
+        <div class="box-title">Scraping Engine</div>
+        <div class="box-item">Automated data collection (Python)</div>
+        <div class="box-item">Handles JavaScript-rendered sites</div>
+        <div class="box-item">Cookie consent automation</div>
+        <div class="box-item">Deduplication across all sources</div>
+      </div>
+
+      <!-- Column 3 row 1: AI -->
+      <div class="arch-box ai">
+        <div class="box-title">AI Layer</div>
+        <div class="box-item">Pluggable LLM provider</div>
+        <div class="box-item">Profile-to-job matching (0–100)</div>
+        <div class="box-item">Key points summary</div>
+        <div class="box-item">Cover letter drafts</div>
+      </div>
+
+      <!-- Column 2 row 2: arrows + DB -->
+      <div style="grid-column:2; grid-row:2; display:flex; flex-direction:column; align-items:center; gap:8px; padding: 4px 0;">
+        <div style="font-size:18px;color:#d1d5db;">↓</div>
+        <div class="arch-box db" style="width:100%;">
+          <div class="box-title">Data Store</div>
+          <div class="box-item">SQLite database (local)</div>
+          <div class="box-item">Jobs, scores, notes, dates</div>
+          <div class="box-item">Soft delete — URLs retained</div>
+        </div>
+        <div style="font-size:18px;color:#d1d5db;">↓</div>
+      </div>
+
+      <!-- Column 3 row 2: empty spacer -->
+      <div style="grid-column:3; grid-row:2;"></div>
+
+      <!-- Row 3: Outputs -->
+      <div class="arch-box outputs" style="grid-column: 1 / 4; grid-row: 3;">
+        <div class="box-title">User Interfaces</div>
+        <div class="outputs-inner">
+          <div class="output-item">
+            <strong>Command Line</strong>
+            Search, filter, save, analyse from terminal
+          </div>
+          <div class="output-item">
+            <strong>Web UI</strong>
+            Browser-based tracker with status pipeline and month filter
+          </div>
+          <div class="output-item">
+            <strong>Markdown Export</strong>
+            AI analysis results saved as timestamped reports
+          </div>
+          <div class="output-item">
+            <strong>JSON Export</strong>
+            Raw results for further processing or import
+          </div>
+        </div>
+      </div>
+
+    </div>
+  </div>
+
+  <!-- ── LEGEND ───────────────────────────────────────────────── -->
+  <div class="section">
+    <h2>Key Design Principles</h2>
+    <div class="legend">
+      <div class="legend-item"><div class="legend-dot" style="background:#6366f1"></div> Runs locally — all Finnish job boards block cloud/datacenter IPs</div>
+      <div class="legend-item"><div class="legend-dot" style="background:#8b5cf6"></div> AI analysis is optional and cached — no repeated API costs for the same listing</div>
+      <div class="legend-item"><div class="legend-dot" style="background:#10b981"></div> Data stays local — SQLite file, no external services or subscriptions</div>
+      <div class="legend-item"><div class="legend-dot" style="background:#f59e0b"></div> Deactivated jobs retain their URL so re-scraping never creates duplicates</div>
+    </div>
+  </div>
+
+</body>
+</html>

@@ -1,0 +1,30 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+dist/
+build/
+.venv/
+venv/
+
+# Secrets
+.env
+
+# Database (local only)
+data/
+
+# Debug output
+debug_html/
+*.json.bak
+
+# IDE
+.vscode/
+.idea/
+
+# pytest
+.pytest_cache/
+
+# Personal docs (local only) — profile.example.md is the tracked template
+NOTES.md
+profile.md
+cv.md

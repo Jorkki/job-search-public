@@ -1,0 +1,50 @@
+[build-system]
+requires = ["setuptools>=42", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "job-search"
+version = "0.1.0"
+description = "AI-powered job search and application tracker for Finnish job boards"
+requires-python = ">=3.9"
+dependencies = [
+    "requests>=2.31",
+    "certifi>=2024.0",
+    "beautifulsoup4>=4.12",
+    "lxml>=5.0",
+    "anthropic>=0.40",
+    "rich>=13.0",
+    "python-dotenv>=1.0",
+    "fastapi>=0.110",
+    "uvicorn[standard]>=0.27",
+    "jinja2>=3.1",
+    "python-multipart>=0.0.9",
+]
+
+[project.optional-dependencies]
+# Headless-browser scraping. Two of the three job boards are JS-rendered and
+# need Playwright; the rest of the app (web UI, AI analysis, requests-based
+# fetching) does not. Kept out of core deps so the web container's
+# `pip install .` stays lean — see Dockerfile.
+scrape = [
+    "playwright>=1.40",
+]
+# Everything except AI_PROVIDER=anthropic goes through the OpenAI-compatible
+# client — including local Ollama / LM Studio.
+openai = [
+    "openai>=1.40",
+]
+dev = [
+    "pytest>=8.0",
+    "pytest-vcr>=1.0",    # record/replay HTTP for tests
+    "responses>=0.25",
+]
+
+[project.scripts]
+job-search = "app.main:main"
+tracker = "app.tracker:main"
+tracker-web = "app.web.main:run"
+
+[tool.setuptools.packages.find]
+where = ["."]
+include = ["app*"]

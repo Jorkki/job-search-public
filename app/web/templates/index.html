@@ -1,0 +1,253 @@
+{% extends "base.html" %}
+{% block title %}Applications — Job Tracker{% endblock %}
+
+{% block content %}
+
+<div class="d-flex justify-content-between align-items-center mb-3">
+  <h5 class="mb-0 fw-bold">Applications</h5>
+  <button class="btn btn-primary btn-sm" data-bs-toggle="modal" data-bs-target="#addModal">
+    + Add Application
+  </button>
+</div>
+
+{# Status filter tabs #}
+<ul class="nav nav-tabs mb-3">
+  <li class="nav-item">
+    <a class="nav-link {% if not current_status %}active{% endif %}" href="/">
+      All
+      <span class="badge bg-secondary ms-1">{{ total }}</span>
+    </a>
+  </li>
+  {% for s in statuses %}
+  <li class="nav-item">
+    <a class="nav-link {% if current_status == s %}active{% endif %}" href="/?status={{ s }}">
+      {{ s | capitalize }}
+      {% if counts[s] > 0 %}
+      <span class="badge bg-{{ status_badge[s] }} ms-1">{{ counts[s] }}</span>
+      {% endif %}
+    </a>
+  </li>
+  {% endfor %}
+</ul>
+
+{% if applied_months %}
+<div class="d-flex align-items-center gap-2 mb-3 flex-wrap">
+  <span class="text-muted small">Applied in:</span>
+  {% if current_month %}
+  <a href="/?{% if current_status %}status={{ current_status }}{% endif %}"
+     class="btn btn-sm btn-outline-secondary">All months</a>
+  {% endif %}
+  {% for m in applied_months %}
+  <a href="/?month={{ m.value }}{% if current_status %}&status={{ current_status }}{% endif %}"
+     class="btn btn-sm {% if current_month == m.value %}btn-dark{% else %}btn-outline-dark{% endif %}">
+    {{ m.label }}
+  </a>
+  {% endfor %}
+</div>
+{% endif %}
+
+{% if jobs %}
+
+<div class="d-flex align-items-center gap-3 mb-3 flex-wrap">
+  <input id="searchBox" type="search" class="form-control form-control-sm"
+         placeholder="Search title or company…" style="max-width: 280px" autocomplete="off">
+  <div class="d-flex align-items-center gap-1">
+    <span class="text-muted small me-1">Sort:</span>
+    {% for s_val, s_label in sort_options %}
+    <a href="/?sort={{ s_val }}{% if current_status %}&status={{ current_status }}{% endif %}{% if current_month %}&month={{ current_month }}{% endif %}"
+       class="btn btn-sm {% if current_sort == s_val %}btn-dark{% else %}btn-outline-secondary{% endif %}">
+      {{ s_label }}
+    </a>
+    {% endfor %}
+  </div>
+</div>
+
+{# Bulk action form wraps the table so checkboxes submit together #}
+<form method="post" action="/bulk-deactivate" id="bulkForm">
+  <input type="hidden" name="status" value="{{ current_status }}">
+  <input type="hidden" name="month" value="{{ current_month }}">
+
+  {# Bulk action bar — hidden until a checkbox is ticked #}
+  <div id="bulkBar" class="d-none d-flex align-items-center gap-3 mb-2 px-3 py-2 bg-white border rounded shadow-sm">
+    <span class="text-muted small"><span id="bulkCount">0</span> selected</span>
+    <button type="submit" class="btn btn-danger btn-sm"
+            onclick="return confirm('Deactivate selected applications?')">
+      Deactivate selected
+    </button>
+    <button type="button" class="btn btn-link btn-sm text-muted p-0" id="clearSelection">
+      Clear selection
+    </button>
+  </div>
+
+  <div class="table-responsive">
+    <table class="table table-hover table-sm align-middle bg-white rounded shadow-sm">
+      <thead class="table-dark">
+        <tr>
+          <th style="width:36px">
+            <input type="checkbox" id="selectAll" class="form-check-input"
+                   title="Select all">
+          </th>
+          <th>Title</th>
+          <th>Company</th>
+          <th>Location</th>
+          <th>Status</th>
+          <th>Score</th>
+          <th>Added</th>
+          <th>Applied</th>
+          <th>Deadline</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for job in jobs %}
+        <tr class="job-row">
+          <td onclick="event.stopPropagation()">
+            <input type="checkbox" name="ids" value="{{ job.id }}"
+                   class="form-check-input row-check">
+          </td>
+          <td class="fw-semibold" onclick="window.location='/app/{{ job.id }}'" style="cursor:pointer">{{ job.title }}</td>
+          <td onclick="window.location='/app/{{ job.id }}'" style="cursor:pointer">{{ job.company }}</td>
+          <td class="text-muted small" onclick="window.location='/app/{{ job.id }}'" style="cursor:pointer">{{ job.location or '' }}</td>
+          <td onclick="window.location='/app/{{ job.id }}'" style="cursor:pointer">
+            <span class="badge bg-{{ status_badge[job.status] }}">{{ job.status }}</span>
+          </td>
+          <td onclick="window.location='/app/{{ job.id }}'" style="cursor:pointer">
+            {% if job.score is not none %}
+            <span class="{% if job.score >= 80 %}score-high{% elif job.score >= 60 %}score-mid{% else %}score-low{% endif %}">
+              {{ job.score }}
+            </span>
+            {% endif %}
+          </td>
+          <td class="text-muted small" onclick="window.location='/app/{{ job.id }}'" style="cursor:pointer">{{ job.date_added or '' }}</td>
+          <td class="text-muted small" onclick="window.location='/app/{{ job.id }}'" style="cursor:pointer">{{ job.date_applied or '' }}</td>
+          <td class="small {% if job.date_deadline %}{% if job.date_deadline < today %}deadline-past{% elif job.date_deadline <= deadline_warn %}deadline-warn{% else %}text-muted{% endif %}{% else %}text-muted{% endif %}"
+              onclick="window.location='/app/{{ job.id }}'" style="cursor:pointer">{{ job.date_deadline or '' }}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</form>
+
+<script>
+(function () {
+  sessionStorage.setItem('listFilter', window.location.search);
+  const selectAll = document.getElementById('selectAll');
+  const bulkBar   = document.getElementById('bulkBar');
+  const bulkCount = document.getElementById('bulkCount');
+  const clearBtn  = document.getElementById('clearSelection');
+  const searchBox = document.getElementById('searchBox');
+
+  // Only consider rows that are visible (not hidden by search)
+  const checks = () => [...document.querySelectorAll('.row-check')]
+                       .filter(c => c.closest('tr').style.display !== 'none');
+
+  function updateBar() {
+    const selected = checks().filter(c => c.checked);
+    const n = selected.length;
+    const total = checks().length;
+    bulkCount.textContent = n;
+    bulkBar.classList.toggle('d-none', n === 0);
+    bulkBar.classList.toggle('d-flex', n > 0);
+    selectAll.indeterminate = n > 0 && n < total;
+    selectAll.checked = total > 0 && n === total;
+  }
+
+  selectAll.addEventListener('change', () => {
+    checks().forEach(c => c.checked = selectAll.checked);
+    updateBar();
+  });
+
+  document.querySelectorAll('.row-check').forEach(c =>
+    c.addEventListener('change', updateBar)
+  );
+
+  clearBtn.addEventListener('click', () => {
+    checks().forEach(c => c.checked = false);
+    selectAll.checked = false;
+    updateBar();
+  });
+
+  // Search — filters rows client-side and persists across status/month redirects
+  function filterRows() {
+    const q = searchBox.value.toLowerCase();
+    sessionStorage.setItem('searchQ', q);
+    document.querySelectorAll('tbody tr.job-row').forEach(function (row) {
+      row.style.display = (!q || row.textContent.toLowerCase().includes(q)) ? '' : 'none';
+    });
+    updateBar();
+  }
+
+  // Restore saved query on page load
+  const savedQ = sessionStorage.getItem('searchQ') || '';
+  if (savedQ) {
+    searchBox.value = savedQ;
+    filterRows();
+  }
+
+  searchBox.addEventListener('input', filterRows);
+})();
+</script>
+
+{% else %}
+<div class="text-center text-muted py-5">
+  No applications{% if current_status %} with status &ldquo;{{ current_status }}&rdquo;{% endif %}.
+</div>
+{% endif %}
+
+{# Add Application Modal #}
+<div class="modal fade" id="addModal" tabindex="-1">
+  <div class="modal-dialog">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h5 class="modal-title">Add Application</h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+      </div>
+      <form method="post" action="/add">
+        <div class="modal-body">
+          <div class="mb-3">
+            <label class="form-label fw-semibold">Job Title <span class="text-danger">*</span></label>
+            <input type="text" name="title" class="form-control" required autofocus>
+          </div>
+          <div class="mb-3">
+            <label class="form-label fw-semibold">Company <span class="text-danger">*</span></label>
+            <input type="text" name="company" class="form-control" required>
+          </div>
+          <div class="mb-3">
+            <label class="form-label">Job URL</label>
+            <input type="url" name="url" class="form-control" placeholder="https://...">
+          </div>
+          <div class="row g-2">
+            <div class="col">
+              <label class="form-label">Location</label>
+              <input type="text" name="location" class="form-control">
+            </div>
+            <div class="col">
+              <label class="form-label">Work type</label>
+              <input type="text" name="work_type" class="form-control" placeholder="hybrid / remote / on-site">
+            </div>
+          </div>
+          <div class="mt-3">
+            <label class="form-label">Application deadline</label>
+            <input type="date" name="date_deadline" class="form-control">
+          </div>
+          <div class="mt-3">
+            <label class="form-label">Initial status</label>
+            <select name="status" class="form-select">
+              {% for s in statuses %}
+              <option value="{{ s }}" {% if s == 'bookmarked' %}selected{% endif %}>
+                {{ s | capitalize }}
+              </option>
+              {% endfor %}
+            </select>
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-secondary btn-sm" data-bs-dismiss="modal">Cancel</button>
+          <button type="submit" class="btn btn-primary btn-sm">Add</button>
+        </div>
+      </form>
+    </div>
+  </div>
+</div>
+
+{% endblock %}

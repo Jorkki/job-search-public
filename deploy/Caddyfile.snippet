@@ -1,0 +1,15 @@
+# Add to /etc/caddy/Caddyfile on the server, then: sudo systemctl reload caddy
+# This example uses Let's Encrypt (Caddy's default automatic HTTPS) — just
+# point YOUR_DOMAIN's DNS at your server and Caddy handles the certificate.
+
+YOUR_DOMAIN {
+    reverse_proxy localhost:8503
+}
+
+# If you're using Cloudflare Access or another edge proxy with its own origin
+# certificate, replace the block above with something like:
+#
+# YOUR_DOMAIN {
+#     tls /path/to/origin.pem /path/to/origin-key.pem
+#     reverse_proxy localhost:8503
+# }
